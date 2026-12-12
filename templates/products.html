@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Products & Stock — Digital Inventory & Sales System{% endblock %}
+{% block page_heading %}Products &amp; Inventory{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <form method="GET" action="{{ url_for('products') }}" class="search-form">
+        <input
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search by Product ID (e.g. STN-101) or Name..."
+            class="search-input"
+        >
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if search_query %}
+            <a href="{{ url_for('products') }}" class="btn btn-outline">Clear</a>
+        {% endif %}
+    </form>
+
+    <button type="button" class="btn btn-primary" onclick="openAddProductModal()">+ Add New Product</button>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <h3>Product Catalog ({{ products|length }} items)</h3>
+    </div>
+    <div class="card-body">
+        {% if products %}
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Product ID</th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Price (₹)</th>
+                            <th>Stock</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                        <tr>
+                            <td><code>{{ product.product_code }}</code></td>
+                            <td><strong>{{ product.name }}</strong></td>
+                            <td>{{ product.category }}</td>
+                            <td>₹{{ "%.2f"|format(product.price) }}</td>
+                            <td>{{ product.stock_quantity }}</td>
+                            <td>
+                                {% if product.stock_quantity == 0 %}
+                                    <span class="badge badge-danger">Out of Stock</span>
+                                {% elif product.stock_quantity <= product.low_stock_threshold %}
+                                    <span class="badge badge-warning">Low Stock</span>
+                                {% else %}
+                                    <span class="badge badge-success">In Stock</span>
+                                {% endif %}
+                            </td>
+                            <td class="actions-cell">
+                                <button
+                                    type="button"
+                                    class="btn btn-outline btn-sm"
+                                    onclick='openEditProductModal({{ product.id }}, {{ product.product_code|tojson }}, {{ product.name|tojson }}, {{ product.category|tojson }}, {{ product.price }}, {{ product.stock_quantity }}, {{ product.low_stock_threshold }})'
+                                >
+                                    Edit
+                                </button>
+                                <form
+                                    method="POST"
+                                    action="{{ url_for('delete_product', product_id=product.id) }}"
+                                    class="inline-form"
+                                    onsubmit="return confirm('Delete {{ product.name }}?');"
+                                >
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>No products found{% if search_query %} matching "{{ search_query }}"{% endif %}.</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Add Product Modal -->
+<div class="modal" id="addProductModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add New Product</h3>
+            <button type="button" class="modal-close" onclick="closeModal('addProductModal')">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_product') }}">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="add_product_code">Product ID *</label>
+                        <input type="text" id="add_product_code" name="product_code" placeholder="e.g. STN-113" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add_category">Category</label>
+                        <input type="text" id="add_category" name="category" value="Stationery" placeholder="e.g. Notebooks">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="add_name">Product Name *</label>
+                    <input type="text" id="add_name" name="name" placeholder="e.g. Camlin Geometry Box" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="add_price">Price (₹) *</label>
+                        <input type="number" id="add_price" name="price" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add_stock">Stock Quantity *</label>
+                        <input type="number" id="add_stock" name="stock_quantity" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add_threshold">Low-Stock Alert At</label>
+                        <input type="number" id="add_threshold" name="low_stock_threshold" min="0" value="10">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('addProductModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal" id="editProductModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Edit Product</h3>
+            <button type="button" class="modal-close" onclick="closeModal('editProductModal')">&times;</button>
+        </div>
+        <form method="POST" id="editProductForm" action="">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_product_code">Product ID *</label>
+                        <input type="text" id="edit_product_code" name="product_code" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_category">Category</label>
+                        <input type="text" id="edit_category" name="category">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="edit_name">Product Name *</label>
+                    <input type="text" id="edit_name" name="name" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_price">Price (₹) *</label>
+                        <input type="number" id="edit_price" name="price" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_stock">Stock Quantity *</label>
+                        <input type="number" id="edit_stock" name="stock_quantity" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_threshold">Low-Stock Alert At</label>
+                        <input type="number" id="edit_threshold" name="low_stock_threshold" min="0">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editProductModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

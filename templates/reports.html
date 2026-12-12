@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Sales Reports — Digital Inventory & Sales System{% endblock %}
+{% block page_heading %}Daily Sales Reports &amp; History{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <form method="GET" action="{{ url_for('reports') }}" class="search-form">
+        <label for="reportDate" class="toolbar-label">Filter by Date:</label>
+        <input type="date" id="reportDate" name="date" value="{{ selected_date }}" class="search-input">
+        <button type="submit" class="btn btn-primary">View Report</button>
+        <a href="{{ url_for('reports', all='1') }}" class="btn btn-outline">Show All History</a>
+    </form>
+</div>
+
+<section class="stats-grid stats-grid-2">
+    <div class="stat-card">
+        <div class="stat-icon bg-emerald-soft">🧾</div>
+        <div class="stat-details">
+            <span class="stat-label">{% if show_all %}Total Bills (All Time){% else %}Bills on {{ selected_date }}{% endif %}</span>
+            <strong class="stat-value">{{ summary.bill_count }}</strong>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon bg-emerald-soft">💰</div>
+        <div class="stat-details">
+            <span class="stat-label">{% if show_all %}Total Revenue (All Time){% else %}Revenue on {{ selected_date }}{% endif %}</span>
+            <strong class="stat-value">₹{{ "%.2f"|format(summary.total_revenue) }}</strong>
+        </div>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <h3>Transaction History</h3>
+    </div>
+    <div class="card-body">
+        {% if sales %}
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Bill Number</th>
+                            <th>Customer Name</th>
+                            <th>Total Amount</th>
+                            <th>Date &amp; Time</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in sales %}
+                        <tr>
+                            <td><strong>{{ sale.bill_number }}</strong></td>
+                            <td>{{ sale.customer_name }}</td>
+                            <td class="text-emerald"><strong>₹{{ "%.2f"|format(sale.total_amount) }}</strong></td>
+                            <td>{{ sale.created_at }}</td>
+                            <td>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="viewBillDetails({{ sale.id }})">
+                                    View Bill
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>No sales transactions found for the selected period.</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- View Bill Modal -->
+<div class="modal" id="receiptModal">
+    <div class="modal-content modal-receipt">
+        <div class="modal-header no-print">
+            <h3>Bill Details</h3>
+            <button type="button" class="modal-close" onclick="closeModal('receiptModal')">&times;</button>
+        </div>
+        <div class="modal-body" id="receiptContent">
+            <!-- Filled dynamically by JS -->
+        </div>
+        <div class="modal-footer no-print">
+            <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Print Bill</button>
+            <button type="button" class="btn btn-primary" onclick="closeModal('receiptModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
